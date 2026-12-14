@@ -1,0 +1,21 @@
+# Installed dependencies and generated output
+node_modules/
+dist/
+dist-ssr/
+coverage/
+
+# Local environment files and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.envrc.local
+/.aws/
+
+# Logs and local tooling
+logs/
+*.log
+*.local
+.DS_Store
+/.agents/
+/.codex/

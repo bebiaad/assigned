@@ -43,7 +43,7 @@
 .workspace-dialog form { margin-top: 16px; }
 .workspace-dialog fieldset { border: 0; padding: 0; margin: 0; min-inline-size: 0; }
 .workspace-dialog .actions { justify-content: flex-end; }
-.workspace-main select, .workspace-dialog select, .workspace-main textarea {
+.workspace-main select, .workspace-dialog select, .workspace-main textarea, .workspace-dialog textarea {
   width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #838da2; border-radius: 8px; background: white; color: inherit; font: inherit;
 }
 
@@ -60,7 +60,8 @@
 .resource-text { white-space: pre-wrap; }
 .resource-form { margin: 0; max-width: 660px; }
 .resource-form fieldset { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
-.resource-form textarea { resize: vertical; }
+.resource-form textarea, .workspace-dialog textarea { resize: vertical; }
+.annotation-list { list-style: none; padding: 0; margin: 0; }
 
 .classification-grid {
   display: grid;

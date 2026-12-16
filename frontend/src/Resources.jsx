@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ActionDialog, PageTitle, RequestState } from './WorkspaceUi.jsx'
 import { ClassificationFields, ClassificationStatus, ResourceClassifications } from './Classifications.jsx'
+import Annotations from './Annotations.jsx'
 import LibrarySearch from './LibrarySearch.jsx'
 import { useClassifications, useWorkspaceData } from './workspaceApi.js'
 
@@ -118,7 +119,7 @@ export function Library({ request, path, canEdit }) {
   )
 }
 
-export function ResourceDetails({ path, request, canEdit }) {
+export function ResourceDetails({ path, request, canEdit, role, userId }) {
   const { rid } = useParams()
   const url = resourceUrl(path, rid)
   const result = useWorkspaceData(url, request)
@@ -149,6 +150,7 @@ export function ResourceDetails({ path, request, canEdit }) {
             <Link className="primary action-link" to={url + '/edit'}>Edit resource</Link>
             <button className="secondary" onClick={() => setDeleting(true)}>Delete resource</button>
           </div>}
+          <Annotations key={url} path={url + '/annotations'} request={request} role={role} userId={userId} />
         </>
       )}
       {deleting && (

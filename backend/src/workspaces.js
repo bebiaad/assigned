@@ -3,6 +3,7 @@ const { createRequestGuards, normalizeEmail } = require('./auth');
 const { ApiError, notFound, readName, requireId, validationError } = require('./http');
 const { createWorkspaceAccess } = require('./workspace-access');
 const { createResourceRouter } = require('./resources');
+const { createClassificationRouter } = require('./classifications');
 
 const dependentCollections = ['resources', 'collections', 'tags', 'annotations', 'relationships'];
 
@@ -137,6 +138,8 @@ function createWorkspaceRouter({ database, appOrigin, production }) {
   });
 
   router.use('/:wid/resources', createResourceRouter(database, access));
+  router.use('/:wid/collections', createClassificationRouter(database, access, 'collection'));
+  router.use('/:wid/tags', createClassificationRouter(database, access, 'tag'));
   router.use(handleError);
   return router;
 }

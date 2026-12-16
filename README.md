@@ -15,3 +15,10 @@ require approval to start the PR check when Actions opens the PR. Use
 The automatic PR workflow needs **Allow GitHub Actions to create and approve pull
 requests** enabled under repository Settings → Actions → General. The workflow
 only opens PRs.
+
+GitHub branch protection requires a supported plan for this private repository.
+Until it is available, the PR and CI rules depend on the team following them.
+
+To roll back this setup, revert the setup PR through a new PR into `develop`.
+Disable **Allow GitHub Actions to create and approve pull requests** if no other
+workflow relies on it.

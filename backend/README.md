@@ -1,0 +1,9 @@
+# ASSIGNED API
+
+Use Node.js 24 and a local MongoDB instance. From `backend/`, run `npm ci` and `npm run dev`. The API listens on port 3000 by default. Copy `.env.example` to `.env` to override the defaults. Auth initializes MongoDB and its indexes on first use. `GET /` remains available independently of MongoDB.
+
+The auth API lives under `/api/v1/auth`. `POST /register` and `POST /login` accept JSON and set the session cookie. `GET /me` restores the current user and CSRF token. Send that token as `X-CSRF-Token` on `POST /logout`. Use the same browser origin for the client and API. In development, the Vite proxy forwards `/api` and the default allowed origin is `http://localhost:5173`. In production, set `NODE_ENV=production` and `APP_ORIGIN` to the exact HTTPS browser origin.
+
+Registration and login have separate per-IP limits of ten attempts per fifteen minutes. The counters live in the API process and use the connection's client address. Use a shared limiter and configure trusted proxy addresses before running multiple instances or accepting traffic through a production proxy.
+
+Run `npm test` to exercise the HTTP API against MongoDB. Tests default to `mongodb://127.0.0.1:27017` and accept `TEST_MONGODB_URI` for a dedicated test instance. They create and remove a randomly named test database.

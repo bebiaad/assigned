@@ -1,6 +1,7 @@
 const express = require('express');
 const { notFound, requireId, validationError } = require('./http');
 const { readResourceInput } = require('./resource-input');
+const { readAssignments } = require('./resource-assignments');
 
 function presentResource(resource) {
   const { _id, workspaceId, type, title, description, url, metadata, noteBody, collectionId, tagIds,
@@ -19,7 +20,8 @@ function positiveInteger(value, field, defaultValue) {
   return integer;
 }
 
-function createResourceRouter({ Resource }, access) {
+function createResourceRouter(database, access) {
+  const { Resource } = database;
   const router = express.Router({ mergeParams: true });
 
   router.get('/', async (req, res) => {
@@ -46,7 +48,8 @@ function createResourceRouter({ Resource }, access) {
   router.post('/', async (req, res) => {
     const resource = await access.write(req, 'editor', async (workspace, session) => {
       const fields = readResourceInput(req.body);
-      return new Resource({ ...fields, workspaceId: workspace._id, createdBy: req.userId }).save({ session });
+      const assignments = await readAssignments(req.body, workspace._id, session, database);
+      return new Resource({ ...fields, ...assignments, workspaceId: workspace._id, createdBy: req.userId }).save({ session });
     });
     res.status(201).json({ resource: presentResource(resource) });
   });
@@ -55,7 +58,9 @@ function createResourceRouter({ Resource }, access) {
     const resource = await access.write(req, 'editor', async (workspace, session) => {
       const resource = await Resource.findOne({ workspaceId: workspace._id, _id: requireId(req.params.rid) }).session(session);
       if (!resource) throw notFound();
-      resource.set(readResourceInput(req.body, resource));
+      const fields = readResourceInput(req.body, resource);
+      const assignments = await readAssignments(req.body, workspace._id, session, database);
+      resource.set({ ...fields, ...assignments });
       return resource.save({ session });
     });
     res.json({ resource: presentResource(resource) });

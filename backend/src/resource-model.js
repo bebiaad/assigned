@@ -16,6 +16,8 @@ const resourceSchema = new Schema({
 }, { timestamps: true, minimize: false });
 
 resourceSchema.index({ workspaceId: 1, updatedAt: -1, _id: -1 });
+resourceSchema.index({ workspaceId: 1, collectionId: 1 });
+resourceSchema.index({ workspaceId: 1, tagIds: 1 });
 
 function registerResourceModel(connection) {
   return connection.model('Resource', resourceSchema);

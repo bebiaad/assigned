@@ -7,3 +7,5 @@ The auth API lives under `/api/v1/auth`. `POST /register` and `POST /login` acce
 Registration and login have separate per-IP limits of ten attempts per fifteen minutes. The counters live in the API process and use the connection's client address. Use a shared limiter and configure trusted proxy addresses before running multiple instances or accepting traffic through a production proxy.
 
 Run `npm test` to exercise the HTTP API against MongoDB. Tests default to `mongodb://127.0.0.1:27017` and accept `TEST_MONGODB_URI` for a dedicated test instance. They create and remove a randomly named test database.
+
+Workspace writes require a MongoDB replica set because ownership and cascading deletes use transactions. For local development, point `MONGODB_URI` at a local replica set, for example `mongodb://127.0.0.1:27017/assigned?replicaSet=assigned-dev`. Point `TEST_MONGODB_URI` at a dedicated replica set to run the workspace integration tests. Standalone MongoDB still supports the auth routes and health check.

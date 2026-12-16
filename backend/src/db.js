@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const { registerWorkspaceModels } = require('./workspace-models');
 
 const userSchema = new mongoose.Schema({
   emailNormalized: { type: String, required: true, unique: true },
@@ -17,6 +18,8 @@ function createDatabase(uri, options = {}) {
   const connection = mongoose.createConnection();
   const User = connection.model('User', userSchema);
   const Session = connection.model('Session', sessionSchema);
+  const workspaceModels = registerWorkspaceModels(connection);
+  const models = { User, Session, ...workspaceModels };
   let indexed = false;
   let pending;
 
@@ -31,7 +34,7 @@ function createDatabase(uri, options = {}) {
           ...options,
         });
       }
-      await Promise.all([User.createIndexes(), Session.createIndexes()]);
+      await Promise.all(Object.values(models).map(model => model.createIndexes()));
       indexed = true;
       return true;
     } catch {
@@ -46,7 +49,7 @@ function createDatabase(uri, options = {}) {
     return pending;
   }
 
-  return { connection, User, Session, ready };
+  return { connection, ...models, ready };
 }
 
 module.exports = { createDatabase };

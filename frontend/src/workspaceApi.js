@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
 import { AuthError } from './auth.js'
 
+export function resourceUrl(path, resourceId) {
+  return path + '/resources/' + encodeURIComponent(resourceId)
+}
+
 export async function workspaceRequest(path, { method = 'GET', body, csrfToken, signal } = {}) {
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'

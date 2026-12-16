@@ -3,20 +3,12 @@ const argon2 = require('argon2');
 const cookieParser = require('cookie-parser');
 const express = require('express');
 const { rateLimit } = require('express-rate-limit');
-const { mongo } = require('mongoose');
+const { createErrorHandler, sendError } = require('./http');
 
 const cookieName = 'assigned_session';
 const sessionLifetime = 7 * 24 * 60 * 60 * 1000;
 const tokenPattern = /^[A-Za-z0-9_-]{43}$/;
 const passwordOptions = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
-
-function sendError(res, status, code, message, details = []) {
-  return res.status(status).json({ error: { code, message, details } });
-}
-
-function unavailable(res) {
-  return sendError(res, 503, 'SERVICE_UNAVAILABLE', 'Authentication is temporarily unavailable.');
-}
 
 function unauthenticated(res) {
   return sendError(res, 401, 'UNAUTHENTICATED', 'Sign in required.');
@@ -34,11 +26,16 @@ function attemptLimit() {
   });
 }
 
+function normalizeEmail(value) {
+  const email = typeof value === 'string' ? value.trim().toLowerCase() : '';
+  return email.length <= 254 && /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(email) ? email : null;
+}
+
 function validateCredentials(body, registering) {
-  const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : '';
+  const email = normalizeEmail(body?.email);
   const password = body?.password;
   const details = [];
-  if (email.length > 254 || !/^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/u.test(email)) {
+  if (!email) {
     details.push({ field: 'email', message: 'Enter a valid email address.' });
   }
   if (typeof password !== 'string') {
@@ -47,7 +44,7 @@ function validateCredentials(body, registering) {
     details.push({ field: 'password', message: 'Use 12 to 128 characters.' });
   }
 
-  let displayName = email.split('@', 1)[0].slice(0, 80);
+  let displayName = email?.split('@', 1)[0].slice(0, 80);
   if (registering && body?.displayName !== undefined) {
     displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
     if (!displayName || displayName.length > 80) {
@@ -86,12 +83,17 @@ function sessionResponse(user, csrfToken) {
   return { user: { id: String(user._id), email: user.emailNormalized, displayName: user.displayName }, csrfToken };
 }
 
-function createAuthRouter({ database, appOrigin, production }) {
-  const { connection, User, Session } = database;
-  const router = express.Router();
-  const json = express.json({ limit: '8kb' });
-  const cookieOptions = { httpOnly: true, secure: production, sameSite: 'lax', path: '/' };
-  let dummyHash;
+function hasCsrfToken(req, session) {
+  const token = req.get('X-CSRF-Token');
+  return typeof token === 'string' && tokenPattern.test(token) && timingSafeEqual(
+    Buffer.from(digest(token), 'hex'), Buffer.from(session.csrfTokenHash, 'hex'),
+  );
+}
+
+function createRequestGuards({ database, appOrigin, production, area }) {
+  const unavailableMessage = area === 'Authentication'
+    ? 'Authentication is temporarily unavailable.'
+    : 'Workspace data is temporarily unavailable.';
 
   function requireOrigin(req, res, next) {
     const origin = req.get('Origin');
@@ -102,21 +104,56 @@ function createAuthRouter({ database, appOrigin, production }) {
   }
 
   async function requireDatabase(req, res, next) {
-    if (!await database.ready()) return unavailable(res);
+    if (!await database.ready()) return sendError(res, 503, 'SERVICE_UNAVAILABLE', unavailableMessage);
     next();
   }
+
+  function readCookie(req, res, next) {
+    res.set('Cache-Control', 'no-store');
+    const token = req.cookies[cookieName];
+    if (typeof token === 'string' && tokenPattern.test(token)) req.sessionToken = token;
+    next();
+  }
+
+  async function requireSession(req, res, next) {
+    const session = req.sessionToken && await database.Session.findOne(liveSession(req.sessionToken));
+    if (!session || !await database.User.exists({ _id: session.userId })) return unauthenticated(res);
+    req.userId = session.userId;
+    req.authSession = session;
+    next();
+  }
+
+  function requireCsrf(req, res, next) {
+    if (!hasCsrfToken(req, req.authSession)) return sendError(res, 403, 'CSRF_FAILED', 'Invalid CSRF token.');
+    next();
+  }
+
+  return {
+    readCookie: [cookieParser(), readCookie],
+    requireOrigin,
+    requireDatabase,
+    requireSession,
+    requireCsrf,
+    handleError: createErrorHandler(database.connection, area, unavailableMessage),
+  };
+}
+
+function createAuthRouter({ database, appOrigin, production }) {
+  const { User, Session } = database;
+  const { readCookie, requireOrigin, requireDatabase, handleError } = createRequestGuards({
+    database, appOrigin, production, area: 'Authentication',
+  });
+  const router = express.Router();
+  const json = express.json({ limit: '8kb' });
+  const cookieOptions = { httpOnly: true, secure: production, sameSite: 'lax', path: '/' };
+  let dummyHash;
 
   function setSession(res, status, user, { token, csrfToken }) {
     return res.cookie(cookieName, token, { ...cookieOptions, maxAge: sessionLifetime })
       .status(status).json(sessionResponse(user, csrfToken));
   }
 
-  router.use(cookieParser(), (req, res, next) => {
-    res.set('Cache-Control', 'no-store');
-    const token = req.cookies[cookieName];
-    if (typeof token === 'string' && tokenPattern.test(token)) req.sessionToken = token;
-    next();
-  });
+  router.use(...readCookie);
 
   router.post('/register', requireOrigin, requireDatabase, attemptLimit(), json, async (req, res) => {
     const { email, password, displayName, details } = validateCredentials(req.body, true);
@@ -176,10 +213,7 @@ function createAuthRouter({ database, appOrigin, production }) {
       res.clearCookie(cookieName, cookieOptions);
       return unauthenticated(res);
     }
-    const csrfToken = req.get('X-CSRF-Token');
-    if (typeof csrfToken !== 'string' || !tokenPattern.test(csrfToken) || !timingSafeEqual(
-      Buffer.from(digest(csrfToken), 'hex'), Buffer.from(session.csrfTokenHash, 'hex'),
-    )) {
+    if (!hasCsrfToken(req, session)) {
       return sendError(res, 403, 'CSRF_FAILED', 'Invalid CSRF token.');
     }
 
@@ -189,22 +223,9 @@ function createAuthRouter({ database, appOrigin, production }) {
     return res.status(204).end();
   });
 
-  router.use((error, req, res, next) => {
-    if (res.headersSent) return next(error);
-    if (error.status >= 400 && error.status < 500) {
-      return sendError(res, 400, 'VALIDATION_ERROR', 'Invalid input', [
-        { field: 'body', message: 'Send a valid JSON request body.' },
-      ]);
-    }
-    if (connection.readyState !== 1 || error instanceof mongo.MongoNetworkError ||
-        error instanceof mongo.MongoServerSelectionError || error instanceof mongo.MongoNotConnectedError) {
-      return unavailable(res);
-    }
-    console.error('Unexpected authentication error.');
-    return sendError(res, 500, 'INTERNAL_ERROR', 'Authentication failed.');
-  });
+  router.use(handleError);
 
   return router;
 }
 
-module.exports = { createAuthRouter };
+module.exports = { createAuthRouter, createRequestGuards, normalizeEmail };

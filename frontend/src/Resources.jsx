@@ -3,8 +3,9 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ActionDialog, PageTitle, RequestState } from './WorkspaceUi.jsx'
 import { ClassificationFields, ClassificationStatus, ResourceClassifications } from './Classifications.jsx'
 import Annotations from './Annotations.jsx'
+import EvidenceLinks from './EvidenceLinks.jsx'
 import LibrarySearch from './LibrarySearch.jsx'
-import { useClassifications, useWorkspaceData } from './workspaceApi.js'
+import { resourceUrl, useClassifications, useWorkspaceData } from './workspaceApi.js'
 
 const typeLabels = { website: 'Website', journal: 'Journal', dataset: 'Dataset', note: 'Note' }
 const metadataFields = {
@@ -12,10 +13,6 @@ const metadataFields = {
   journal: [['authors', 'Authors'], ['year', 'Publication year'], ['journalName', 'Journal name'], ['doi', 'DOI']],
   dataset: [['provider', 'Provider'], ['format', 'Format']],
   note: [],
-}
-
-function resourceUrl(path, resourceId) {
-  return path + '/resources/' + encodeURIComponent(resourceId)
 }
 
 function ViewOnly() {
@@ -151,6 +148,7 @@ export function ResourceDetails({ path, request, canEdit, role, userId }) {
             <button className="secondary" onClick={() => setDeleting(true)}>Delete resource</button>
           </div>}
           <Annotations key={url} path={url + '/annotations'} request={request} role={role} userId={userId} />
+          <EvidenceLinks key={resource.id} path={path} resourceId={resource.id} request={request} canEdit={canEdit} />
         </>
       )}
       {deleting && (

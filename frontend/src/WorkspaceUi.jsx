@@ -21,7 +21,7 @@ export function RequestState({ result, label }) {
     return (
       <div className="surface stack">
         <p role="alert">Could not load {label}. {result.error.message}</p>
-        <button className="secondary" onClick={result.reload}>Try again</button>
+        <button type="button" className="secondary" onClick={result.reload}>Try again</button>
       </div>
     )
   }

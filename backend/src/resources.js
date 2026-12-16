@@ -4,7 +4,7 @@ const { readResourceInput } = require('./resource-input');
 const { readAssignments } = require('./resource-assignments');
 const { listResources } = require('./resource-list');
 const { createAnnotationRouter } = require('./annotations');
-const { createLinkRouter } = require('./links');
+const { createLinkRouter, touchingResource } = require('./links');
 
 function presentResource(resource) {
   const { _id, workspaceId, type, title, description, url, metadata, noteBody, collectionId, tagIds,
@@ -17,7 +17,7 @@ function presentResource(resource) {
 }
 
 function createResourceRouter(database, access) {
-  const { Resource } = database;
+  const { Resource, Annotation, Relationship } = database;
   const router = express.Router({ mergeParams: true });
 
   router.use('/:rid/annotations', createAnnotationRouter(database, access));
@@ -59,8 +59,11 @@ function createResourceRouter(database, access) {
 
   router.delete('/:rid', async (req, res) => {
     await access.write(req, 'editor', async (workspace, session) => {
-      const result = await Resource.deleteOne({ workspaceId: workspace._id, _id: requireId(req.params.rid) }, { session });
+      const resourceId = requireId(req.params.rid);
+      const result = await Resource.deleteOne({ workspaceId: workspace._id, _id: resourceId }, { session });
       if (!result.deletedCount) throw notFound();
+      await Annotation.deleteMany({ workspaceId: workspace._id, resourceId }, { session });
+      await Relationship.deleteMany(touchingResource(workspace._id, resourceId), { session });
     });
     res.status(204).end();
   });

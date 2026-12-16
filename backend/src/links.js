@@ -102,4 +102,4 @@ function createLinkRouter(database, access) {
   return router;
 }
 
-module.exports = { createLinkRouter };
+module.exports = { createLinkRouter, touchingResource };

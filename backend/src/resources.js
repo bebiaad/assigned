@@ -1,7 +1,8 @@
 const express = require('express');
-const { notFound, requireId, validationError } = require('./http');
+const { notFound, requireId } = require('./http');
 const { readResourceInput } = require('./resource-input');
 const { readAssignments } = require('./resource-assignments');
+const { listResources } = require('./resource-list');
 
 function presentResource(resource) {
   const { _id, workspaceId, type, title, description, url, metadata, noteBody, collectionId, tagIds,
@@ -13,29 +14,14 @@ function presentResource(resource) {
   };
 }
 
-function positiveInteger(value, field, defaultValue) {
-  if (value === undefined) return defaultValue;
-  const integer = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
-  if (!Number.isSafeInteger(integer) || integer < 1) throw validationError(field, 'Enter a positive integer.');
-  return integer;
-}
-
 function createResourceRouter(database, access) {
   const { Resource } = database;
   const router = express.Router({ mergeParams: true });
 
   router.get('/', async (req, res) => {
     const { workspaceId } = await access.read(req);
-    const page = positiveInteger(req.query.page, 'page', 1);
-    const limit = Math.min(positiveInteger(req.query.limit, 'limit', 20), 100);
-    const offset = (page - 1) * limit;
-    if (!Number.isSafeInteger(offset)) throw validationError('page', 'Page number is too large.');
-    const [result] = await Resource.aggregate([
-      { $match: { workspaceId } },
-      { $sort: { updatedAt: -1, _id: -1 } },
-      { $facet: { items: [{ $skip: offset }, { $limit: limit }], counts: [{ $count: 'total' }] } },
-    ]);
-    res.json({ items: result.items.map(presentResource), page, limit, total: result.counts[0]?.total ?? 0 });
+    const { items, page, limit, total } = await listResources(database, workspaceId, req.query);
+    res.json({ items: items.map(presentResource), page, limit, total });
   });
 
   router.get('/:rid', async (req, res) => {

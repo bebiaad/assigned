@@ -208,14 +208,13 @@ test('owners and editors can delete from either endpoint, and unrelated resource
   assert.equal(await api.database.Relationship.countDocuments(), 0);
 });
 
-test('resource deletion leaves the link stored and the remaining endpoint can still list it', async t => {
+test('resource deletion removes links touching that resource and leaves remaining endpoints empty', async t => {
   const { api, workspace, target, sourceLinks, targetLinks, owner } = await setup(t);
-  const link = await createLink(api, sourceLinks, owner, { type: 'references', targetId: target.id });
+  await createLink(api, sourceLinks, owner, { type: 'references', targetId: target.id });
   const deleted = await api.request(resourcePath(workspace.id, target.id), { method: 'DELETE', account: owner });
   assert.equal(deleted.status, 204);
-  assert.equal(await api.database.Relationship.countDocuments({ workspaceId: workspace.id }), 1);
-  assert.deepEqual(await lists(api, sourceLinks, owner), {
-    outgoing: [{ ...link, targetTitle: null }], incoming: [],
-  });
+  assert.equal(await deleted.text(), '');
+  assert.equal(await api.database.Relationship.countDocuments({ workspaceId: workspace.id }), 0);
+  assert.deepEqual(await lists(api, sourceLinks, owner), { outgoing: [], incoming: [] });
   await expectError(await api.request(targetLinks, { account: owner }), 404, 'NOT_FOUND');
 });

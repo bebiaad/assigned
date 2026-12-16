@@ -4,6 +4,7 @@ const { readResourceInput } = require('./resource-input');
 const { readAssignments } = require('./resource-assignments');
 const { listResources } = require('./resource-list');
 const { createAnnotationRouter } = require('./annotations');
+const { createLinkRouter } = require('./links');
 
 function presentResource(resource) {
   const { _id, workspaceId, type, title, description, url, metadata, noteBody, collectionId, tagIds,
@@ -20,6 +21,7 @@ function createResourceRouter(database, access) {
   const router = express.Router({ mergeParams: true });
 
   router.use('/:rid/annotations', createAnnotationRouter(database, access));
+  router.use('/:rid/links', createLinkRouter(database, access));
 
   router.get('/', async (req, res) => {
     const { workspaceId } = await access.read(req);

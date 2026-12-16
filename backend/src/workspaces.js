@@ -2,6 +2,7 @@ const express = require('express');
 const { createRequestGuards, normalizeEmail } = require('./auth');
 const { ApiError, notFound, readName, requireId, validationError } = require('./http');
 const { createWorkspaceAccess } = require('./workspace-access');
+const { createResourceRouter } = require('./resources');
 
 const dependentCollections = ['resources', 'collections', 'tags', 'annotations', 'relationships'];
 
@@ -135,6 +136,7 @@ function createWorkspaceRouter({ database, appOrigin, production }) {
     res.status(204).end();
   });
 
+  router.use('/:wid/resources', createResourceRouter(database, access));
   router.use(handleError);
   return router;
 }

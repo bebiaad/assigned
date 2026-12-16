@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const { registerWorkspaceModels } = require('./workspace-models');
+const { registerResourceModel } = require('./resource-model');
 
 const userSchema = new mongoose.Schema({
   emailNormalized: { type: String, required: true, unique: true },
@@ -19,7 +20,8 @@ function createDatabase(uri, options = {}) {
   const User = connection.model('User', userSchema);
   const Session = connection.model('Session', sessionSchema);
   const workspaceModels = registerWorkspaceModels(connection);
-  const models = { User, Session, ...workspaceModels };
+  const Resource = registerResourceModel(connection);
+  const models = { User, Session, ...workspaceModels, Resource };
   let indexed = false;
   let pending;
 

@@ -4,6 +4,7 @@ import mark from './assets/assigned-mark-light.svg'
 import { authRequest, requestMessage } from './auth.js'
 import { nameFrom, useWorkspaceData, workspaceRequest } from './workspaceApi.js'
 import { ActionDialog, NameField, PageTitle, RequestState } from './WorkspaceUi.jsx'
+import { Library, ResourceDetails, ResourceEditRoute } from './Resources.jsx'
 import './workspaces.css'
 
 const listPath = '/workspaces'
@@ -182,19 +183,23 @@ function Workspace({ request }) {
     return <main className="workspace-list stack"><Link to={listPath}>Back to workspaces</Link><PageTitle>Workspace</PageTitle><RequestState label="workspace" result={result} /></main>
   }
   const owner = workspace.role === 'owner'
+  const resourceProps = { path, request, canEdit: owner || workspace.role === 'editor' }
   return (
     <div className="workspace-layout">
       <aside className="workspace-sidebar">
         <Link to={listPath}>All workspaces</Link>
         <div className="workspace-chip"><Initials name={workspace.name} /><div><strong>{workspace.name}</strong><Role role={workspace.role} /></div></div>
         <nav aria-label="Workspace">
-          <NavLink to={path} end>Overview</NavLink>
+          <NavLink to={path} end>Library</NavLink>
           {owner && <><NavLink to={path + '/members'}>Members</NavLink><NavLink to={path + '/settings'}>Settings</NavLink></>}
         </nav>
       </aside>
       <main className="workspace-main stack">
         <Routes>
-          <Route index element={<><PageTitle>{workspace.name}</PageTitle><p className="surface">Your role is <strong>{workspace.role}</strong>.</p></>} />
+          <Route index element={<Library {...resourceProps} />} />
+          <Route path="resources/new" element={<ResourceEditRoute key="create" {...resourceProps} />} />
+          <Route path="resources/:rid" element={<ResourceDetails {...resourceProps} />} />
+          <Route path="resources/:rid/edit" element={<ResourceEditRoute key="edit" {...resourceProps} />} />
           <Route path="members" element={owner ? <Members path={path} request={request} /> : <Denied />} />
           <Route path="settings" element={owner ? <Settings workspace={workspace} path={path} request={request} reload={result.reload} /> : <Denied />} />
           <Route path="*" element={<><PageTitle>Page unavailable</PageTitle><Link to={path}>Back to workspace</Link></>} />

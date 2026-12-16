@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="64" height="64" viewBox="0 0 64 64">
+  <title>Assigned brand mark</title>
+  <g id="Lavender_tile" data-name="Lavender tile">
+    <path id="Lavender_rounded_square" data-name="Lavender rounded square" d="M15.5 0 L48.5 0 C57.06 0 64 6.94 64 15.5 L64 48.5 C64 57.06 57.06 64 48.5 64 L15.5 64 C6.94 64 0 57.06 0 48.5 L0 15.5 C0 6.94 6.94 0 15.5 0 Z" fill="#4940b9"/>
+  </g>
+  <g id="Assigned_monogram" data-name="Assigned monogram">
+    <path id="A_frame__crossbar_and_link_corner" data-name="A frame, crossbar and link corner" d="M15 47 L30.2 18.9 C31.067 17.367 32 17.367 33 18.9 L49 47 M20.2 37.5 L43.5 37.5 M32 17.4 L45.8 17.4 C47.933 17.4 49 18.467 49 20.6 L49 29" fill="none" stroke="#ffffff" stroke-width="4.35" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

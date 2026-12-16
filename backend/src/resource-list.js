@@ -1,16 +1,7 @@
 const { Types } = require('mongoose');
 const { resourceTypes } = require('./resource-model');
 const { notFound, requireId, validationError } = require('./http');
-
-function positiveInteger(value, field, defaultValue, maximum = Number.MAX_SAFE_INTEGER) {
-  if (value === undefined) return defaultValue;
-  const integer = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : NaN;
-  if (!Number.isSafeInteger(integer) || integer < 1 || integer > maximum) {
-    const message = maximum === Number.MAX_SAFE_INTEGER ? 'Enter a positive integer.' : 'Enter an integer from 1 to 100.';
-    throw validationError(field, message);
-  }
-  return integer;
-}
+const { readPagination, pageStages } = require('./pagination');
 
 function parseQuery(query) {
   const { q = '', type, collectionId, tagId, sort = 'updatedAt', order = 'desc' } = query;
@@ -19,9 +10,7 @@ function parseQuery(query) {
   if (type !== undefined && !resourceTypes.includes(type)) throw validationError('type', 'Choose website, journal, dataset, or note.');
   if (!['updatedAt', 'createdAt', 'title'].includes(sort)) throw validationError('sort', 'Choose updatedAt, createdAt, or title.');
   if (!['asc', 'desc'].includes(order)) throw validationError('order', 'Choose asc or desc.');
-  const page = positiveInteger(query.page, 'page', 1);
-  const limit = positiveInteger(query.limit, 'limit', 20, 100);
-  return { text, type, collectionId, tagId, sort, order, page, limit };
+  return { text, type, collectionId, tagId, sort, order, ...readPagination(query) };
 }
 
 async function resolveFilter(Model, value, workspaceId) {
@@ -61,16 +50,11 @@ async function listResources({ Resource, Collection, Tag }, workspaceId, query) 
   if (collectionId) match.collectionId = collectionId;
   if (tagId) match.tagIds = tagId;
 
-  // Large valid page numbers still return the total without asking MongoDB to skip an unsafe offset.
-  const offset = (page - 1) * limit;
-  const items = Number.isSafeInteger(offset)
-    ? [{ $skip: offset }, { $limit: limit }]
-    : [{ $match: { _id: { $exists: false } } }];
   const [result] = await Resource.aggregate([
     { $match: match },
     ...(filters.text ? searchStages(filters.text, workspaceId, Tag.collection.name) : []),
     { $sort: { [sort]: order === 'asc' ? 1 : -1, _id: -1 } },
-    { $facet: { items, counts: [{ $count: 'total' }] } },
+    { $facet: { items: pageStages(page, limit), counts: [{ $count: 'total' }] } },
   ]);
   return { items: result.items, page, limit, total: result.counts[0]?.total ?? 0 };
 }

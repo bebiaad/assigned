@@ -24,7 +24,7 @@ function createWorkspaceAccess({ connection, Workspace, Membership }) {
     return connection.transaction(operation, { readPreference: 'primary', timeoutMS: 5000 });
   }
 
-  function write(req, requiredRole, operation) {
+  function writeWithMembership(req, operation) {
     const wid = requireId(req.params.wid);
     return transaction(async session => {
       // Serialize mutations so access checks and scoped references cannot race revocation or deletion.
@@ -33,12 +33,18 @@ function createWorkspaceAccess({ connection, Workspace, Membership }) {
       );
       if (!workspace) throw notFound();
       const entry = await membership(wid, req.userId, session);
+      return operation(workspace, session, entry);
+    });
+  }
+
+  function write(req, requiredRole, operation) {
+    return writeWithMembership(req, (workspace, session, entry) => {
       requireRole(entry, requiredRole);
       return operation(workspace, session);
     });
   }
 
-  return { read, write, transaction };
+  return { read, write, writeWithMembership, transaction, requireRole };
 }
 
 module.exports = { createWorkspaceAccess };

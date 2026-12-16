@@ -175,7 +175,7 @@ function Denied() {
   return <><PageTitle>Access denied</PageTitle><p role="alert">Only the owner can access this page.</p></>
 }
 
-function Workspace({ request }) {
+function Workspace({ request, userId }) {
   const { wid } = useParams()
   const path = workspaceUrl(wid)
   const result = useWorkspaceData(path, request)
@@ -201,7 +201,7 @@ function Workspace({ request }) {
           <Route index element={<Library {...resourceProps} />} />
           <Route path="classifications" element={<Classifications {...resourceProps} />} />
           <Route path="resources/new" element={<ResourceEditRoute key="create" {...resourceProps} />} />
-          <Route path="resources/:rid" element={<ResourceDetails {...resourceProps} />} />
+          <Route path="resources/:rid" element={<ResourceDetails {...resourceProps} role={workspace.role} userId={userId} />} />
           <Route path="resources/:rid/edit" element={<ResourceEditRoute key="edit" {...resourceProps} />} />
           <Route path="members" element={owner ? <Members path={path} request={request} /> : <Denied />} />
           <Route path="settings" element={owner ? <Settings workspace={workspace} path={path} request={request} reload={result.reload} /> : <Denied />} />
@@ -248,13 +248,13 @@ export default function Workspaces({ session, onSignedOut }) {
       {error && <p className="request-error" role="alert">{error}</p>}
       <Routes>
         <Route index element={<WorkspaceList request={request} />} />
-        <Route path=":wid/*" element={<WorkspaceRoute request={request} />} />
+        <Route path=":wid/*" element={<WorkspaceRoute request={request} userId={session.user.id} />} />
       </Routes>
     </>
   )
 }
 
-function WorkspaceRoute({ request }) {
+function WorkspaceRoute({ request, userId }) {
   const { wid } = useParams()
-  return <Workspace key={wid} request={request} />
+  return <Workspace key={wid} request={request} userId={userId} />
 }

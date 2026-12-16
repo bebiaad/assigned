@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ActionDialog, PageTitle, RequestState } from './WorkspaceUi.jsx'
-import { useWorkspaceData } from './workspaceApi.js'
+import { ClassificationFields, ClassificationStatus, ResourceClassifications } from './Classifications.jsx'
+import { useClassifications, useWorkspaceData } from './workspaceApi.js'
 
 const typeLabels = { website: 'Website', journal: 'Journal', dataset: 'Dataset', note: 'Note' }
 const metadataFields = {
@@ -70,6 +71,7 @@ export function ResourceDetails({ path, request, canEdit }) {
   const [deleting, setDeleting] = useState(false)
   const navigate = useNavigate()
   const resource = result.data?.resource
+  const classifications = useClassifications(path, request)
   const link = resource?.url
   return (
     <>
@@ -87,6 +89,7 @@ export function ResourceDetails({ path, request, canEdit }) {
             {metadataFields[resource.type]?.filter(([key]) => resource.metadata?.[key]).map(([key, label]) => (
               <p key={key}><strong>{label}</strong> {Array.isArray(resource.metadata[key]) ? resource.metadata[key].join(', ') : resource.metadata[key]}</p>
             ))}
+            <ResourceClassifications resource={resource} {...classifications} />
           </section>
           {canEdit && <div className="actions">
             <Link className="primary action-link" to={url + '/edit'}>Edit resource</Link>
@@ -113,7 +116,7 @@ function metadataValue(key, value) {
   return value
 }
 
-function ResourceForm({ resource, path, request }) {
+function ResourceForm({ resource, path, request, collections, tags }) {
   const [type, setType] = useState(resource?.type ?? 'website')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -140,7 +143,11 @@ function ResourceForm({ resource, path, request }) {
       if (value) metadata[key] = metadataValue(key, value)
     }
     const description = form.get('description').trim()
-    const body = { type, title, metadata }
+    const body = {
+      type, title, metadata,
+      collectionId: form.get('collectionId') || null,
+      tagIds: form.getAll('tagIds'),
+    }
     if (description || resource) body.description = description || null
     if (type === 'note') body.noteBody = noteBody
     else if (url) body.url = url
@@ -186,6 +193,7 @@ function ResourceForm({ resource, path, request }) {
               </label>
             )
           })}
+          <ClassificationFields resource={resource} collections={collections} tags={tags} />
           {error && <p className="request-error" role="alert">{error}</p>}
           <div className="actions">
             <button className="primary">{pending ? 'Saving…' : 'Save resource'}</button>
@@ -200,7 +208,14 @@ function ResourceForm({ resource, path, request }) {
 export function ResourceEditRoute({ path, request, canEdit }) {
   const { rid } = useParams()
   const result = useWorkspaceData(canEdit && rid ? resourceUrl(path, rid) : null, request)
+  const { collections, tags } = useClassifications(canEdit ? path : null, request)
   if (!canEdit) return <><PageTitle>Access denied</PageTitle><ViewOnly /><Link to={path}>Back to library</Link></>
   if (rid && !result.data) return <><PageTitle>Edit resource</PageTitle><RequestState result={result} label="resource" /></>
-  return <ResourceForm key={rid ?? 'new'} resource={result.data?.resource} path={path} request={request} />
+  if (!collections.data || !tags.data) {
+    return <><PageTitle>{rid ? 'Edit resource' : 'Add resource'}</PageTitle>
+      <ClassificationStatus collections={collections} tags={tags} />
+      <Link to={path}>Back to library</Link></>
+  }
+  return <ResourceForm key={rid ?? 'new'} resource={result.data?.resource} path={path} request={request}
+    collections={collections.data.items} tags={tags.data.items} />
 }

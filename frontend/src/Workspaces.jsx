@@ -5,6 +5,7 @@ import { authRequest, requestMessage } from './auth.js'
 import { nameFrom, useWorkspaceData, workspaceRequest } from './workspaceApi.js'
 import { ActionDialog, NameField, PageTitle, RequestState } from './WorkspaceUi.jsx'
 import { Library, ResourceDetails, ResourceEditRoute } from './Resources.jsx'
+import { Classifications } from './Classifications.jsx'
 import './workspaces.css'
 
 const listPath = '/workspaces'
@@ -191,12 +192,14 @@ function Workspace({ request }) {
         <div className="workspace-chip"><Initials name={workspace.name} /><div><strong>{workspace.name}</strong><Role role={workspace.role} /></div></div>
         <nav aria-label="Workspace">
           <NavLink to={path} end>Library</NavLink>
+          <NavLink to={path + '/classifications'}>Collections &amp; tags</NavLink>
           {owner && <><NavLink to={path + '/members'}>Members</NavLink><NavLink to={path + '/settings'}>Settings</NavLink></>}
         </nav>
       </aside>
       <main className="workspace-main stack">
         <Routes>
           <Route index element={<Library {...resourceProps} />} />
+          <Route path="classifications" element={<Classifications {...resourceProps} />} />
           <Route path="resources/new" element={<ResourceEditRoute key="create" {...resourceProps} />} />
           <Route path="resources/:rid" element={<ResourceDetails {...resourceProps} />} />
           <Route path="resources/:rid/edit" element={<ResourceEditRoute key="edit" {...resourceProps} />} />

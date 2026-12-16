@@ -61,3 +61,15 @@
 .resource-form { margin: 0; max-width: 660px; }
 .resource-form fieldset { border: 0; margin: 0; min-inline-size: 0; padding: 0; }
 .resource-form textarea { resize: vertical; }
+
+.classification-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(295px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.resource-form .tag-fieldset { min-inline-size: 0; border: 1px solid #838da2; border-radius: 8px; padding: 8px 12px; }
+.tag-fieldset legend { font-size: 14px; font-weight: 650; }
+.tag-options { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.tag-options label { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; overflow-wrap: anywhere; }
+.tag-options input { width: 18px; min-height: auto; height: 18px; margin: 0; flex-shrink: 0; }

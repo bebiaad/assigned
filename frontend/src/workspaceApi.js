@@ -44,3 +44,9 @@ export function nameFrom(fields) {
   if (!name) throw new Error('Enter a name.')
   return name
 }
+
+export function useClassifications(path, request) {
+  const collections = useWorkspaceData(path && path + '/collections', request)
+  const tags = useWorkspaceData(path && path + '/tags', request)
+  return { collections, tags }
+}

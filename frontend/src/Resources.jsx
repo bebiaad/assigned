@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { ActionDialog, PageTitle, RequestState } from './WorkspaceUi.jsx'
 import { ClassificationFields, ClassificationStatus, ResourceClassifications } from './Classifications.jsx'
+import LibrarySearch from './LibrarySearch.jsx'
 import { useClassifications, useWorkspaceData } from './workspaceApi.js'
 
 const typeLabels = { website: 'Website', journal: 'Journal', dataset: 'Dataset', note: 'Note' }
@@ -20,15 +21,55 @@ function ViewOnly() {
   return <p className="surface">You have view-only access.</p>
 }
 
+function libraryQuery(params) {
+  const query = new URLSearchParams()
+  const text = params.get('q')?.trim().slice(0, 200)
+  const type = params.get('type')
+  const sort = params.get('sort')
+  const order = params.get('order')
+  const page = Number(params.get('page'))
+  const limit = Number(params.get('limit'))
+  if (text) query.set('q', text)
+  if (Object.hasOwn(typeLabels, type)) query.set('type', type)
+  for (const key of ['collectionId', 'tagId']) {
+    const id = params.get(key)
+    if (id) query.set(key, id)
+  }
+  if (['createdAt', 'title'].includes(sort)) query.set('sort', sort)
+  if (order === 'asc') query.set('order', order)
+  if (Number.isSafeInteger(page) && page > 1) query.set('page', page)
+  if (Number.isInteger(limit) && limit >= 1 && limit <= 100 && limit !== 20) query.set('limit', limit)
+  return query
+}
+
 export function Library({ request, path, canEdit }) {
   const [params, setParams] = useSearchParams()
-  const requested = Number(params.get('page'))
-  const page = Number.isSafeInteger(requested) && requested > 0 ? requested : 1
-  const limit = 20
-  const result = useWorkspaceData(path + '/resources?page=' + page + '&limit=' + limit, request)
-  const items = result.data?.items
-  const total = result.data?.total
+  const results = useRef(null)
+  const query = libraryQuery(params)
+  const suffix = query.size ? '?' + query : ''
+  const result = useWorkspaceData(path + '/resources' + suffix, request)
+  const { collections, tags } = useClassifications(path, request)
+  const { items, total, page = 1, limit = 20 } = result.data ?? {}
   const maxPage = Math.max(1, Math.ceil((total ?? 0) / limit))
+  const filtered = ['q', 'type', 'collectionId', 'tagId'].some((key) => query.has(key))
+
+  function updateQuery(changes, resetPage = true) {
+    const next = new URLSearchParams(query)
+    if (resetPage) next.delete('page')
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    const normalized = libraryQuery(next)
+    if (String(normalized) !== String(query)) setParams(normalized)
+    else if (result.error) result.reload()
+  }
+
+  function goToPage(page) {
+    results.current.focus()
+    updateQuery({ page }, false)
+  }
+
   return (
     <>
       <div className="page-intro">
@@ -36,30 +77,43 @@ export function Library({ request, path, canEdit }) {
         {canEdit && <Link className="primary action-link" to={path + '/resources/new'}>Add resource</Link>}
       </div>
       {!canEdit && <ViewOnly />}
-      <RequestState result={result} label="resources" />
-      {items?.length === 0 && <p className="surface">{page === 1 ? 'No resources yet.' : 'No resources on this page.'}</p>}
-      {!!items?.length && (
-        <ul className="surface member-list">
-          {items.map((resource) => (
-            <li className="member-row resource-row" key={resource.id}>
-              <div>
-                <Link to={resourceUrl(path, resource.id)}>{resource.title}</Link>
-                {resource.description && <p>{resource.description}</p>}
-              </div>
-              <span className="role-badge">{typeLabels[resource.type]}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-      {items && (page > 1 || maxPage > 1) && (
-        <nav className="actions" aria-label="Library pages">
-          <button className="secondary" disabled={page <= 1}
-            onClick={() => setParams({ page: Math.min(maxPage, page - 1) })}>Previous</button>
-          <p role="status">Page {page} of {maxPage} · {total} resources</p>
-          <button className="secondary" disabled={page >= maxPage}
-            onClick={() => setParams({ page: page + 1 })}>Next</button>
-        </nav>
-      )}
+      <LibrarySearch params={query} types={typeLabels} collections={collections} tags={tags} onChange={updateQuery}
+        onClear={() => {
+          if (params.size) setParams({})
+          else if (result.error) result.reload()
+        }} />
+      <section className="stack" aria-label="Search results" tabIndex={-1} ref={results}>
+        <RequestState result={result} label="resources" />
+        {items && <p role="status">{total} {total === 1 ? 'resource' : 'resources'}</p>}
+        {items?.length === 0 && (
+          <div className="surface stack">
+            <h2>{page > 1 ? 'No resources on this page' : filtered ? 'No matching resources' : 'No resources yet'}</h2>
+            {page === 1 && filtered && <p>Try a different search or clear the filters.</p>}
+          </div>
+        )}
+        {!!items?.length && (
+          <ul className="surface member-list">
+            {items.map((resource) => (
+              <li className="member-row resource-row" key={resource.id}>
+                <div>
+                  <Link to={resourceUrl(path, resource.id)}>{resource.title}</Link>
+                  {resource.description && <p>{resource.description}</p>}
+                </div>
+                <span className="role-badge">{typeLabels[resource.type]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {items && (page > 1 || maxPage > 1) && (
+          <nav className="actions" aria-label="Library pages">
+            <button className="secondary" disabled={page <= 1}
+              onClick={() => goToPage(Math.min(maxPage, page - 1))}>Previous</button>
+            <p>Page {page} of {maxPage}</p>
+            <button className="secondary" disabled={page >= maxPage}
+              onClick={() => goToPage(page + 1)}>Next</button>
+          </nav>
+        )}
+      </section>
     </>
   )
 }

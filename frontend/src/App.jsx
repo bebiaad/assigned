@@ -1,50 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import AuthForm from './AuthForm.jsx'
-import { authRequest, requestMessage } from './auth.js'
-
-function SignedIn({ session, onSignedOut }) {
-  const [pending, setPending] = useState(false)
-  const [message, setMessage] = useState('')
-  const heading = useRef(null)
-
-  useEffect(() => {
-    document.title = 'Signed in | Assigned'
-    heading.current.focus()
-  }, [])
-
-  async function signOut() {
-    if (pending) return
-    setPending(true)
-    setMessage('')
-    try {
-      await authRequest('logout', { csrfToken: session.csrfToken })
-      onSignedOut()
-    } catch (error) {
-      if (error.status === 401 || (error.status === 403 && error.code === 'CSRF_FAILED')) {
-        onSignedOut()
-      } else {
-        setMessage(requestMessage(error, 'Could not sign out. Try again.'))
-      }
-    } finally {
-      setPending(false)
-    }
-  }
-
-  return (
-    <main className="session-panel">
-      <h1 className="session-email" tabIndex={-1} ref={heading}>{session.user.email}</h1>
-      {message && <p className="request-error" role="alert">{message}</p>}
-      <button className="primary" type="button" aria-disabled={pending} onClick={signOut}>
-        {pending ? 'Signing out…' : 'Sign out'}
-      </button>
-      <span className="visually-hidden" role="status">{pending && 'Signing out…'}</span>
-    </main>
-  )
-}
+import { authRequest } from './auth.js'
+import Workspaces from './Workspaces.jsx'
 
 export default function App() {
   const [session, setSession] = useState(null)
+  const onSignedOut = useCallback(() => setSession(null), [])
   const [check, setCheck] = useState({ attempt: 0, phase: 'loading' })
 
   useEffect(() => {
@@ -96,8 +58,8 @@ export default function App() {
           ? <Navigate to="/workspaces" replace />
           : <AuthForm key="register" registering onSession={setSession} />}
         />
-        <Route path="/workspaces" element={session
-          ? <SignedIn session={session} onSignedOut={() => setSession(null)} />
+        <Route path="/workspaces/*" element={session
+          ? <Workspaces session={session} onSignedOut={onSignedOut} />
           : <Navigate to="/login" replace />}
         />
         <Route path="*" element={<Navigate to={session ? '/workspaces' : '/login'} replace />} />

@@ -139,10 +139,12 @@ function ResourceForm({ resource, path, request }) {
       const value = form.get(key).trim()
       if (value) metadata[key] = metadataValue(key, value)
     }
-    const body = { type, title, description: form.get('description').trim(), metadata }
+    const description = form.get('description').trim()
+    const body = { type, title, metadata }
+    if (description || resource) body.description = description || null
     if (type === 'note') body.noteBody = noteBody
     else if (url) body.url = url
-    else if (resource?.url) body.url = ''
+    else if (resource?.url && type === resource.type) body.url = null
 
     setPending(true)
     try {

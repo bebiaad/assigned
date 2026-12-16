@@ -1,0 +1,43 @@
+name: Open develop PR
+
+on:
+  push:
+    branches:
+      - 'feat/**'
+      - 'feature/**'
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: develop-pr-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  open-pr:
+    if: github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Open one PR per feature branch
+        run: |
+          ahead=$(gh api --method GET "repos/$GH_REPO/compare/develop...$GITHUB_REF_NAME" \
+            -f per_page=1 --jq '.ahead_by')
+          if [[ "$ahead" == 0 ]]; then
+            exit 0
+          fi
+
+          existing=$(gh pr list --head "$GITHUB_REF_NAME" --base develop \
+            --state open --json number --jq '.[0].number // empty')
+          if [[ -n "$existing" ]]; then
+            echo "PR #$existing is already open."
+            exit 0
+          fi
+
+          gh pr create --base develop --head "$GITHUB_REF_NAME" \
+            --title "Integrate $GITHUB_REF_NAME" \
+            --body "Review these changes for develop. Merge after Develop CI passes for the current changes."

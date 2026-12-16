@@ -3,6 +3,7 @@ const { notFound, requireId } = require('./http');
 const { readResourceInput } = require('./resource-input');
 const { readAssignments } = require('./resource-assignments');
 const { listResources } = require('./resource-list');
+const { createAnnotationRouter } = require('./annotations');
 
 function presentResource(resource) {
   const { _id, workspaceId, type, title, description, url, metadata, noteBody, collectionId, tagIds,
@@ -17,6 +18,8 @@ function presentResource(resource) {
 function createResourceRouter(database, access) {
   const { Resource } = database;
   const router = express.Router({ mergeParams: true });
+
+  router.use('/:rid/annotations', createAnnotationRouter(database, access));
 
   router.get('/', async (req, res) => {
     const { workspaceId } = await access.read(req);

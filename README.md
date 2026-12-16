@@ -16,6 +16,11 @@ The automatic PR workflow needs **Allow GitHub Actions to create and approve pul
 requests** enabled under repository Settings → Actions → General. The workflow
 only opens PRs.
 
+After a PR merges into `develop`, **Open main PR** waits five minutes and opens
+a PR from `develop` to `main` for review if there are commits to promote and
+no such PR is already open. Later merges into `develop` update that open PR
+through its source branch. The promotion PR is merged separately after review.
+
 GitHub branch protection requires a supported plan for this private repository.
 Until it is available, the PR and CI rules depend on the team following them.
 

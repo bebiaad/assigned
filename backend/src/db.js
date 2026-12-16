@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const { registerWorkspaceModels } = require('./workspace-models');
 const { registerResourceModel } = require('./resource-model');
+const { registerAnnotationModel } = require('./annotation-model');
 const { registerClassificationModels } = require('./classification-models');
 
 const userSchema = new mongoose.Schema({
@@ -23,7 +24,8 @@ function createDatabase(uri, options = {}) {
   const workspaceModels = registerWorkspaceModels(connection);
   const Resource = registerResourceModel(connection);
   const classifications = registerClassificationModels(connection);
-  const models = { User, Session, ...workspaceModels, Resource, ...classifications };
+  const Annotation = registerAnnotationModel(connection);
+  const models = { User, Session, ...workspaceModels, Resource, Annotation, ...classifications };
   let indexed = false;
   let pending;
 

@@ -70,6 +70,15 @@ MONGODB_URI=mongodb+srv://<user>:<encoded-password>@<cluster>/assigned?retryWrit
 
 Use the exact frontend HTTPS origin without a trailing slash, not the API hostname. Use the real Atlas URI and URL-encode credentials where required. Never paste it into logs or Git.
 
+When Atlas is unavailable, run the API and MongoDB from the repository root instead of configuring `MONGODB_URI`:
+
+```sh
+cd /opt/assigned
+APP_ORIGIN=https://assigned.example.com NODE_ENV=production docker compose up --build -d
+```
+
+Compose starts MongoDB 7 as a one-node replica set and sets the API container's `MONGODB_URI` to `mongodb://mongo:27017/assigned?replicaSet=rs0`. MongoDB is not published on the host. The API is published only on `127.0.0.1:3000`, which is the address the existing tunnel route already uses. Do not also start the systemd API service on port 3000. Data stays in the Compose volume `assigned_mongo`.
+
 Run `npm start` temporarily and in another terminal run `curl -fsS http://127.0.0.1:3000/` (expected Hello, World!). This endpoint does not verify MongoDB; test authentication and workspace writes separately. Stop the temporary process before starting systemd.
 
 ## 4. Keep Express running
@@ -148,7 +157,7 @@ Deploy approved main revisions only. Record the current commit with git rev-pars
 - Cloudflare 1033: connector unavailable; check service, token and outbound connectivity.
 - Cloudflare 502: connector cannot reach Express; check local port and published route.
 - Frontend 503: check Worker upstream configuration and tunnel availability.
-- Atlas timeout: check server egress IP allowlist, DNS and outbound connectivity.
+- Atlas timeout: use `docker compose up --build -d` from the repository root, or check the server egress IP allowlist, DNS and outbound connectivity.
 - Workspace transaction error: confirm replica set.
 - Login/origin/CSRF failures: verify exact APP_ORIGIN, HTTPS, proxy headers and cookies.
 - Repeated 429 across users: review the proxy/rate-limiter limitation above.

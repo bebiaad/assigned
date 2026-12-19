@@ -1,3 +1,5 @@
+import { apiUrl } from './apiBase.js'
+
 export class AuthError extends Error {
   constructor(status, error) {
     super(error?.message)
@@ -12,7 +14,7 @@ export async function authRequest(action, { fields, csrfToken, signal } = {}) {
   if (fields) headers['Content-Type'] = 'application/json'
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken
 
-  const response = await fetch(`/api/v1/auth/${action}`, {
+  const response = await fetch(apiUrl(`/api/v1/auth/${action}`), {
     method: action === 'me' ? 'GET' : 'POST',
     credentials: 'include',
     cache: 'no-store',

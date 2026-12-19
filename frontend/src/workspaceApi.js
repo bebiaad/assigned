@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { apiUrl } from './apiBase.js'
 import { AuthError } from './auth.js'
 
 export function resourceUrl(path, resourceId) {
@@ -9,7 +10,7 @@ export async function workspaceRequest(path, { method = 'GET', body, csrfToken, 
   const headers = { Accept: 'application/json' }
   if (body !== undefined) headers['Content-Type'] = 'application/json'
   if (['POST', 'PATCH', 'DELETE'].includes(method)) headers['X-CSRF-Token'] = csrfToken
-  const res = await fetch('/api/v1' + path, {
+  const res = await fetch(apiUrl('/api/v1' + path), {
     method, headers, credentials: 'include', cache: 'no-store', signal,
     body: body === undefined ? undefined : JSON.stringify(body),
   })
